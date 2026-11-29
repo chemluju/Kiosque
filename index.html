@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Kiosque">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Kiosque</title>
+<style>
+/* VOICE: calme, journal du matin. IDEA: une une de quotidien qu'on feuillette.
+   PICTURE: la liste des titres elle-même. COLOUR: papier blanc, encre noire, rouge presse.
+   TYPE: serif système pour les titres, sans-serif pour le reste. LAYOUT: une colonne, barre de rubriques. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121212);--ink:light-dark(#111,#ececec);--mute:light-dark(#6b6b6b,#9a9a9a);
+--line:light-dark(#e6e6e6,#2a2a2a);--soft:light-dark(#f4f4f2,#1d1d1d);--red:light-dark(#d0021b,#ff4d5e);
+--serif:ui-serif,"New York","Iowan Old Style",Georgia,serif;--sans:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);-webkit-text-size-adjust:100%}
+body{overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+ padding:calc(var(--st) + 6px) 16px 0;border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:4px;max-width:760px;margin:0 auto}
+.brand{flex:1;font:700 30px/1.1 var(--serif);letter-spacing:-.01em;margin:4px 0}
+.brand i{color:var(--red);font-style:normal}
+.ib{width:44px;height:44px;display:grid;place-items:center;border-radius:22px}
+.ib:active{background:var(--soft)}
+.ib svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.spin svg{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px 0 10px;max-width:760px;margin:0 auto}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:7px 13px;border-radius:99px;background:var(--soft);font-size:14px;white-space:nowrap;min-height:36px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chip b{font-weight:600;color:var(--red);margin-left:4px}
+.chip[aria-pressed=true] b{color:inherit;opacity:.7}
+.status{max-width:760px;margin:0 auto;padding:8px 16px 0;font-size:13px;color:var(--mute);min-height:28px}
+main{max-width:760px;margin:0 auto;padding:0 16px calc(var(--sb) + 40px)}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:16px 0;border-bottom:1px solid var(--line);text-align:left;width:100%}
+.meta{font-size:13px;color:var(--mute);display:flex;gap:6px;align-items:center;margin-bottom:3px}
+.meta .src{color:var(--red);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it h2{font:600 19px/1.25 var(--serif);margin:0 0 4px;text-wrap:pretty}
+.it p{margin:0;font-size:15px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.it.read h2{font-weight:400;color:var(--mute)}
+.thumb{width:84px;height:84px;border-radius:8px;object-fit:cover;background:var(--soft)}
+.star{color:var(--red)}
+.empty{text-align:center;padding:60px 20px;color:var(--mute)}
+.empty h2{font:600 24px/1.2 var(--serif);color:var(--ink);margin:0 0 8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600}
+.btn.alt{background:var(--soft);color:var(--ink)}
+.more{display:block;margin:20px auto 0}
+/* Panneaux plein écran */
+.pane{position:fixed;inset:0;z-index:10;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;transform:translateX(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);visibility:hidden}
+.pane.on{transform:none;visibility:visible}
+@media(prefers-reduced-motion:reduce){.pane{transition:none}}
+.pane .top{padding-bottom:4px}
+.pane .bar{justify-content:space-between}
+.art{max-width:680px;margin:0 auto;padding:20px 18px calc(var(--sb) + 60px)}
+.art h1{font:700 30px/1.15 var(--serif);margin:6px 0 10px;text-wrap:balance}
+.art .meta{font-size:14px}
+.body{font:18px/1.65 var(--serif);overflow-wrap:break-word}
+.body img,.body video{max-width:100%;height:auto;border-radius:8px}
+.body figure{margin:1em 0}.body figcaption{font:13px/1.4 var(--sans);color:var(--mute)}
+.body a{color:var(--red)}
+.body pre{overflow-x:auto;font-size:14px;background:var(--soft);padding:12px;border-radius:8px}
+.body blockquote{margin:1em 0;padding-left:14px;border-left:3px solid var(--red);color:var(--mute)}
+.body table{display:block;overflow-x:auto;font-size:14px}
+.hero{width:100%;max-height:340px;object-fit:cover;border-radius:10px;margin:10px 0 16px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.note{font:14px/1.5 var(--sans);color:var(--mute);background:var(--soft);padding:12px 14px;border-radius:10px;margin-top:18px}
+/* Réglages */
+.set{max-width:680px;margin:0 auto;padding:16px 18px calc(var(--sb) + 60px)}
+.set h1{font:700 28px/1.15 var(--serif);margin:8px 0 16px}
+.set h3{font-size:13px;font-weight:600;color:var(--mute);margin:28px 0 8px}
+form.add{display:flex;gap:8px}
+input[type=text]{flex:1;font:16px var(--sans);min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:var(--ink)}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row .t{flex:1}.row .t b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .t small{display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .err{color:var(--red)}
+.sug{display:flex;flex-wrap:wrap;gap:8px}
+.msg{font-size:14px;margin:8px 0 0;min-height:20px}
+.msg.bad{color:var(--red)}
+label.file{cursor:pointer}label.file input{display:none}
+.toast{position:fixed;left:50%;bottom:calc(var(--sb) + 20px);transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.2s;z-index:20;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <div class="brand">Kiosque<i>.</i></div>
+    <button class="ib" id="bRefresh" aria-label="Actualiser"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+    <button class="ib" id="bReadAll" aria-label="Tout marquer comme lu"><svg viewBox="0 0 24 24"><path d="M2 12l5 5L17 7"/><path d="M12 17l1 1L23 8"/></svg></button>
+    <button class="ib" id="bSet" aria-label="Mes sources"><svg viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1.5"/></svg></button>
+  </div>
+  <nav class="chips" id="chips" aria-label="Filtres"></nav>
+</header>
+<div class="status" id="status" aria-live="polite"></div>
+<main id="list"></main>
+
+<section class="pane" id="pArt" aria-label="Article">
+  <header class="top"><div class="bar">
+    <button class="ib" data-close aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div style="display:flex">
+      <button class="ib" id="aStar" aria-label="Favori"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></button>
+      <button class="ib" id="aShare" aria-label="Partager"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
+    </div>
+  </div></header>
+  <article class="art" id="art"></article>
+</section>
+
+<section class="pane" id="pSet" aria-label="Mes sources">
+  <header class="top"><div class="bar">
+    <button class="ib" data-close aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  </div></header>
+  <div class="set">
+    <h1>Mes sources</h1>
+    <form class="add" id="fAdd">
+      <input type="text" id="iUrl" placeholder="Adresse d'un site ou d'un flux" inputmode="url" autocapitalize="off" autocorrect="off" required>
+      <button class="btn" id="bAdd">Ajouter</button>
+    </form>
+    <p class="msg" id="addMsg" aria-live="polite"></p>
+    <div id="feeds"></div>
+    <h3>Suggestions</h3>
+    <div class="sug" id="sug"></div>
+    <h3>Importer / exporter</h3>
+    <div class="sug">
+      <label class="btn alt file">Importer un fichier OPML<input type="file" id="iOpml" accept=".opml,.xml,text/xml,application/xml"></label>
+      <button class="btn alt" id="bExport">Exporter (OPML)</button>
+    </div>
+    <h3>Relais réseau</h3>
+    <p class="msg" style="color:var(--mute)">La plupart des sites interdisent qu'une web app lise leur flux directement. Kiosque passe alors par un relais public. Tu peux mettre ici l'adresse de ton propre relais (l'URL du flux est ajoutée à la fin).</p>
+    <form class="add" id="fProxy"><input type="text" id="iProxy" placeholder="https://mon-relais.exemple/?url=" autocapitalize="off" autocorrect="off"><button class="btn alt">OK</button></form>
+  </div>
+</section>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('Mémoire pleine : supprime une source')}};
+
+const SUGG=[
+ ['Le Monde','https://www.lemonde.fr/rss/une.xml'],
+ ['franceinfo','https://www.francetvinfo.fr/titres.rss'],
+ ['Le Figaro','https://www.lefigaro.fr/rss/figaro_actualites.xml'],
+ ['Libération','https://www.liberation.fr/arc/outboundfeeds/rss-all/collection/accueil-une/?outputType=xml'],
+ ['Numerama','https://www.numerama.com/feed/'],
+ ['Korben','https://korben.info/feed'],
+ ['The Verge','https://www.theverge.com/rss/index.xml'],
+];
+const PROXIES=[
+ u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),
+ u=>'https://corsproxy.io/?url='+encodeURIComponent(u),
+ u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u),
+];
+const MAX_PER_FEED=150;
+
+let feeds=load('k.feeds',[]);        // {id,url,title,site,err,last}
+let items=load('k.items',{});        // id -> {id,feed,title,link,date,html,excerpt,img}
+let state=load('k.state',{read:{},star:{}});
+let filter='all',shown=40,current=null,busy=false;
+
+function persist(){save('k.feeds',feeds);save('k.items',items);save('k.state',state)}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
+
+/* ---------- Réseau ---------- */
+async function get(url,ms=12000){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+  try{const r=await fetch(url,{signal:c.signal,cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return await r.text()}
+  finally{clearTimeout(t)}
+}
+async function fetchText(u){
+  const custom=load('k.proxy','');
+  const tries=[()=>get(u,8000)];
+  if(custom)tries.unshift(()=>get(custom+encodeURIComponent(u)));
+  for(const p of PROXIES)tries.push(()=>get(p(u)));
+  let last;
+  for(const f of tries){try{const t=await f();if(t&&t.trim().length>20)return t}catch(e){last=e}}
+  throw last||new Error('injoignable');
+}
+
+/* ---------- Analyse des flux ---------- */
+const kid=(el,...names)=>{for(const n of names){for(const c of el.children){if(c.localName===n||c.nodeName===n)return c}}return null};
+const txt=(el,...n)=>{const c=kid(el,...n);return c?c.textContent.trim():''};
+function parseFeed(text,base){
+  const doc=new DOMParser().parseFromString(text,'application/xml');
+  const root=doc.documentElement;
+  if(!root||doc.querySelector('parsererror')||!/^(rss|feed|RDF)$/.test(root.localName))return null;
+  const atom=root.localName==='feed';
+  const ch=atom?root:(kid(root,'channel')||root);
+  let site=atom?([...root.children].find(l=>l.localName==='link'&&(l.getAttribute('rel')||'alternate')==='alternate')?.getAttribute('href')||''):txt(ch,'link');
+  const title=txt(ch,'title')||new URL(base).hostname;
+  const entries=[...(atom?root.children:(root.localName==='RDF'?root.children:ch.children))].filter(e=>e.localName===(atom?'entry':'item'));
+  const out=entries.map(e=>{
+    let link=atom?([...e.children].find(l=>l.localName==='link'&&(l.getAttribute('rel')||'alternate')==='alternate')?.getAttribute('href')||kid(e,'link')?.getAttribute('href')||''):txt(e,'link');
+    try{link=new URL(link,site||base).href}catch{}
+    const html=txt(e,'encoded')||txt(e,'content')||txt(e,'description','summary');
+    const d=Date.parse(txt(e,'pubDate','published','updated','date','issued'));
+    let img='';
+    for(const c of e.children){
+      const ty=c.getAttribute&&(c.getAttribute('type')||c.getAttribute('medium')||'');
+      if((c.localName==='content'||c.localName==='thumbnail')&&c.getAttribute('url')&&(c.localName==='thumbnail'||/image/.test(ty)||/\.(jpe?g|png|webp|gif)/i.test(c.getAttribute('url')))){img=c.getAttribute('url');break}
+      if(c.localName==='enclosure'&&/image/.test(ty)){img=c.getAttribute('url');break}
+      if(c.localName==='group'){const t=[...c.children].find(x=>x.getAttribute('url'));if(t){img=t.getAttribute('url');break}}
+    }
+    const frag=new DOMParser().parseFromString(html,'text/html');
+    if(!img){const i=frag.querySelector('img[src]');if(i)img=i.getAttribute('src')}
+    const excerpt=(frag.body.textContent||'').replace(/\s+/g,' ').trim().slice(0,240);
+    const guid=txt(e,'guid','id')||link||(txt(e,'title')+d);
+    return{gid:guid,title:(new DOMParser().parseFromString(txt(e,'title'),'text/html').body.textContent||'Sans titre').trim(),link,date:isNaN(d)?0:d,html,excerpt,img:abs(img,link||base)};
+  });
+  return{title:title.replace(/\s+/g,' '),site:site||base,items:out};
+}
+const abs=(u,b)=>{if(!u)return'';try{const x=new URL(u,b);return/^https?:$/.test(x.protocol)?x.href.replace(/^http:/,'https:'):''}catch{return''}};
+
+async function discover(input){
+  let u=input.trim();if(!/^https?:\/\//i.test(u))u='https://'+u;
+  const t=await fetchText(u);
+  const f=parseFeed(t,u);if(f)return{url:u,feed:f};
+  const doc=new DOMParser().parseFromString(t,'text/html');
+  const links=[...doc.querySelectorAll('link[rel~=alternate][href]')].filter(l=>/(rss|atom|feed)/i.test(l.type||l.getAttribute('href')));
+  const cands=[...links.map(l=>abs(l.getAttribute('href'),u)),...['/feed','/rss','/rss.xml','/feed.xml','/atom.xml','/index.xml'].map(p=>new URL(p,u).href)];
+  for(const c of [...new Set(cands)].filter(Boolean)){
+    try{const ff=parseFeed(await fetchText(c),c);if(ff)return{url:c,feed:ff}}catch{}
+  }
+  throw new Error('Aucun flux RSS trouvé sur cette page');
+}
+
+function ingest(feed,parsed){
+  feed.title=feed.title||parsed.title;feed.site=parsed.site;feed.err='';feed.last=Date.now();
+  let n=0;
+  for(const it of parsed.items){
+    const id=feed.id+'|'+it.gid;
+    if(!items[id]){n++;items[id]={id,feed:feed.id,title:it.title,link:it.link,date:it.date||Date.now(),html:it.html,excerpt:it.excerpt,img:it.img}}
+  }
+  const mine=Object.values(items).filter(i=>i.feed===feed.id).sort((a,b)=>b.date-a.date);
+  for(const old of mine.slice(MAX_PER_FEED))if(!state.star[old.id]){delete items[old.id];delete state.read[old.id]}
+  return n;
+}
+
+async function refresh(){
+  if(busy||!feeds.length)return;busy=true;$('#bRefresh').classList.add('spin');
+  let done=0,fresh=0;const q=[...feeds];
+  const status=()=>$('#status').textContent=`Actualisation… ${done}/${feeds.length}`;status();
+  await Promise.all(Array.from({length:4},async()=>{
+    while(q.length){const f=q.shift();
+      try{const p=parseFeed(await fetchText(f.url),f.url);if(!p)throw new Error('flux illisible');fresh+=ingest(f,p)}
+      catch(e){f.err=e.name==='AbortError'?'délai dépassé':(e.message||'erreur')}
+      done++;status();
+    }
+  }));
+  persist();busy=false;$('#bRefresh').classList.remove('spin');
+  localStorage.setItem('k.lastRefresh',Date.now());
+  const bad=feeds.filter(f=>f.err).length;
+  $('#status').textContent=(fresh?`${fresh} nouvel${fresh>1?'s':''} article${fresh>1?'s':''}`:'À jour')+(bad?` · ${bad} source${bad>1?'s':''} en erreur`:'')+' · '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+  render();renderFeeds();
+}
+
+/* ---------- Affichage ---------- */
+const rtf=new Intl.RelativeTimeFormat('fr',{numeric:'auto'});
+function ago(t){const s=(t-Date.now())/1000,a=Math.abs(s);
+  if(a<60)return'à l’instant';if(a<3600)return rtf.format(Math.round(s/60),'minute');if(a<86400)return rtf.format(Math.round(s/3600),'hour');
+  if(a<604800)return rtf.format(Math.round(s/86400),'day');return new Date(t).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}
+const feedName=id=>feeds.find(f=>f.id===id)?.title||'';
+
+function visible(){
+  let v=Object.values(items).filter(i=>feeds.some(f=>f.id===i.feed));
+  if(filter==='unread')v=v.filter(i=>!state.read[i.id]);
+  else if(filter==='star')v=v.filter(i=>state.star[i.id]);
+  else if(filter!=='all')v=v.filter(i=>i.feed===filter);
+  return v.sort((a,b)=>b.date-a.date);
+}
+function renderChips(){
+  const all=Object.values(items),unread=f=>all.filter(i=>(!f||i.feed===f)&&!state.read[i.id]&&feeds.some(x=>x.id===i.feed)).length;
+  const c=[['all','Tout'],['unread','Non lus',unread()],['star','Favoris'],...feeds.map(f=>[f.id,f.title,unread(f.id)])];
+  if(!c.some(x=>x[0]===filter))filter='all';
+  $('#chips').innerHTML=c.map(([k,l,n])=>`<button class="chip" data-f="${esc(k)}" aria-pressed="${k===filter}">${esc(l)}${n?`<b>${n}</b>`:''}</button>`).join('');
+}
+function render(){
+  renderChips();
+  if(!feeds.length){$('#list').innerHTML=`<div class="empty"><h2>Ton kiosque est vide</h2><p>Ajoute les sites que tu suis : leurs nouveaux articles arriveront ici.</p><button class="btn" id="eAdd">Ajouter une source</button></div>`;return}
+  const v=visible();
+  if(!v.length){$('#list').innerHTML=`<div class="empty"><h2>${filter==='star'?'Aucun favori':filter==='unread'?'Tout est lu':'Rien pour l’instant'}</h2><p>${filter==='star'?'Touche l’étoile dans un article pour le garder ici.':'Tire les nouvelles avec le bouton Actualiser.'}</p></div>`;return}
+  $('#list').innerHTML=v.slice(0,shown).map(i=>`<button class="it${state.read[i.id]?' read':''}" data-id="${esc(i.id)}">
+    <div><div class="meta"><span class="src">${esc(feedName(i.feed))}</span><span>· ${esc(ago(i.date))}</span>${state.star[i.id]?'<span class="star">★</span>':''}</div>
+    <h2>${esc(i.title)}</h2>${i.excerpt?`<p>${esc(i.excerpt)}</p>`:''}</div>
+    ${i.img?`<img class="thumb" src="${esc(i.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</button>`).join('')
+    +(v.length>shown?`<button class="btn alt more" id="bMore">Afficher plus (${v.length-shown})</button>`:'');
+}
+
+function clean(html,base){
+  const d=new DOMParser().parseFromString(html||'','text/html');
+  d.querySelectorAll('script,style,iframe,object,embed,form,input,button,link,meta,noscript,svg').forEach(e=>e.remove());
+  d.querySelectorAll('*').forEach(e=>{
+    for(const a of [...e.attributes]){const n=a.name.toLowerCase();if(n.startsWith('on')||n==='style'||n==='class'||n==='id'||n==='width'||n==='height'||n==='srcset')e.removeAttribute(a.name)}
+    if(e.hasAttribute('href')){const h=abs(e.getAttribute('href'),base);h?(e.setAttribute('href',h),e.setAttribute('target','_blank'),e.setAttribute('rel','noopener')):e.removeAttribute('href')}
+    if(e.hasAttribute('src')){const s=abs(e.getAttribute('src'),base);s?(e.setAttribute('src',s),e.setAttribute('loading','lazy'),e.setAttribute('referrerpolicy','no-referrer')):e.remove()}
+  });
+  d.querySelectorAll('img').forEach(i=>{if(/feedburner|pixel|1x1|stat/i.test(i.src))i.remove()});
+  return d.body.innerHTML;
+}
+function openArt(id){
+  const i=items[id];if(!i)return;current=id;
+  state.read[id]=1;persist();
+  const body=clean(i.html,i.link);
+  const short=(new DOMParser().parseFromString(body,'text/html').body.textContent||'').trim().length<400;
+  const hasImg=/<img/i.test(body);
+  $('#art').innerHTML=`<div class="meta"><span class="src">${esc(feedName(i.feed))}</span><span>· ${esc(new Date(i.date).toLocaleString('fr-FR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}))}</span></div>
+    <h1>${esc(i.title)}</h1>${i.img&&!hasImg?`<img class="hero" src="${esc(i.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:''}
+    <div class="body">${body}</div>
+    ${short?'<p class="note">Ce site ne publie qu’un résumé dans son flux. L’article complet est sur le site.</p>':''}
+    <div class="acts">${i.link?`<a class="btn" href="${esc(i.link)}" target="_blank" rel="noopener">Lire sur le site</a>`:''}</div>`;
+  syncStar();show('#pArt');$('#pArt').scrollTop=0;
+}
+function syncStar(){const on=!!state.star[current];const b=$('#aStar');b.setAttribute('aria-pressed',on);b.querySelector('path').style.fill=on?'var(--red)':'none';b.style.color=on?'var(--red)':''}
+function show(p){document.querySelectorAll('.pane').forEach(x=>x.classList.toggle('on','#'+x.id===p));if(p)history.pushState({p},'')}
+function closePanes(){document.querySelectorAll('.pane').forEach(x=>x.classList.remove('on'));render()}
+
+function renderFeeds(){
+  $('#feeds').innerHTML=feeds.length?feeds.map(f=>`<div class="row"><div class="t"><b>${esc(f.title)}</b><small class="${f.err?'err':''}">${f.err?'Erreur : '+esc(f.err):esc(f.url)}</small></div>
+    <button class="ib" data-ren="${esc(f.id)}" aria-label="Renommer ${esc(f.title)}"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
+    <button class="ib" data-del="${esc(f.id)}" aria-label="Supprimer ${esc(f.title)}"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div>`).join('')
+    :'<p class="msg" style="color:var(--mute)">Aucune source pour l’instant.</p>';
+  $('#sug').innerHTML=SUGG.filter(([,u])=>!feeds.some(f=>f.url===u)).map(([n,u])=>`<button class="chip" data-sug="${esc(u)}" data-n="${esc(n)}">+ ${esc(n)}</button>`).join('')||'<span class="msg" style="color:var(--mute)">Toutes ajoutées.</span>';
+}
+
+async function addFeed(input,name){
+  const m=$('#addMsg');m.className='msg';m.textContent='Recherche du flux…';
+  try{
+    const {url,feed}=await discover(input);
+    if(feeds.some(f=>f.url===url)){m.textContent='Cette source est déjà dans ta liste.';return}
+    const f={id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),url,title:name||feed.title,site:feed.site,err:'',last:0};
+    feeds.push(f);const n=ingest(f,feed);persist();
+    m.textContent=`« ${f.title} » ajouté · ${n} article${n>1?'s':''}`;$('#iUrl').value='';
+    renderFeeds();render();
+  }catch(e){m.className='msg bad';m.textContent=e.message==='Aucun flux RSS trouvé sur cette page'?e.message:'Impossible de lire cette adresse. Vérifie-la ou réessaie plus tard.'}
+}
+
+/* ---------- Événements ---------- */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button,a');if(!t)return;
+  if(t.dataset.f){filter=t.dataset.f;shown=40;render();scrollTo(0,0)}
+  else if(t.dataset.id)openArt(t.dataset.id);
+  else if(t.id==='bMore'){shown+=40;render()}
+  else if(t.id==='eAdd'||t.id==='bSet'){renderFeeds();show('#pSet')}
+  else if(t.hasAttribute('data-close'))history.back();
+  else if(t.dataset.sug)addFeed(t.dataset.sug,t.dataset.n);
+  else if(t.dataset.del){const f=feeds.find(x=>x.id===t.dataset.del);if(t.dataset.sure){feeds=feeds.filter(x=>x!==f);for(const k in items)if(items[k].feed===f.id){delete items[k];delete state.read[k];delete state.star[k]}persist();renderFeeds();toast(`« ${f.title} » supprimé`)}else{t.dataset.sure=1;t.style.color='var(--red)';toast('Touche encore pour supprimer');setTimeout(()=>{delete t.dataset.sure;t.style.color=''},3000)}}
+  else if(t.dataset.ren){const row=t.closest('.row'),f=feeds.find(x=>x.id===t.dataset.ren);row.querySelector('.t').innerHTML=`<input type="text" value="${esc(f.title)}" aria-label="Nouveau nom">`;const i=row.querySelector('input');i.focus();i.select();const done=()=>{f.title=i.value.trim()||f.title;persist();renderFeeds()};i.addEventListener('blur',done);i.addEventListener('keydown',k=>{if(k.key==='Enter')i.blur()})}
+});
+$('#bRefresh').onclick=refresh;
+$('#bReadAll').onclick=()=>{const v=visible().filter(i=>!state.read[i.id]);v.forEach(i=>state.read[i.id]=1);persist();render();toast(v.length?`${v.length} article${v.length>1?'s':''} marqué${v.length>1?'s':''} comme lu${v.length>1?'s':''}`:'Déjà tout lu')};
+$('#aStar').onclick=()=>{if(state.star[current])delete state.star[current];else state.star[current]=1;persist();syncStar()};
+$('#aShare').onclick=async()=>{const i=items[current];if(!i)return;
+  try{if(navigator.share)await navigator.share({title:i.title,url:i.link});else{await navigator.clipboard.writeText(i.link);toast('Lien copié')}}catch(e){if(e.name!=='AbortError')toast('Partage impossible')}};
+$('#fAdd').onsubmit=e=>{e.preventDefault();addFeed($('#iUrl').value)};
+$('#fProxy').onsubmit=e=>{e.preventDefault();const v=$('#iProxy').value.trim();save('k.proxy',v);toast(v?'Relais enregistré':'Relais personnel retiré')};
+$('#iProxy').value=load('k.proxy','');
+$('#iOpml').onchange=async e=>{const file=e.target.files[0];if(!file)return;
+  const d=new DOMParser().parseFromString(await file.text(),'application/xml');
+  const outs=[...d.querySelectorAll('outline[xmlUrl]')];let n=0;
+  for(const o of outs){const url=o.getAttribute('xmlUrl');if(feeds.some(f=>f.url===url))continue;
+    feeds.push({id:'f'+Date.now().toString(36)+n+Math.random().toString(36).slice(2,5),url,title:o.getAttribute('title')||o.getAttribute('text')||url,site:o.getAttribute('htmlUrl')||'',err:'',last:0});n++}
+  persist();renderFeeds();render();toast(`${n} source${n>1?'s':''} importée${n>1?'s':''}`);e.target.value='';if(n)refresh()};
+$('#bExport').onclick=async()=>{
+  const x=`<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0"><head><title>Kiosque</title></head><body>\n${feeds.map(f=>`<outline type="rss" text="${esc(f.title)}" title="${esc(f.title)}" xmlUrl="${esc(f.url)}" htmlUrl="${esc(f.site)}"/>`).join('\n')}\n</body></opml>`;
+  const file=new File([x],'kiosque.opml',{type:'text/xml'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file]});else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='kiosque.opml';a.click()}}catch(e){if(e.name!=='AbortError')toast('Export impossible')}};
+addEventListener('popstate',closePanes);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(+localStorage.getItem('k.lastRefresh')||0)>15*60e3)refresh()});
+setInterval(()=>{if(!document.hidden&&!document.querySelector('.pane.on'))render()},60e3);
+
+render();
+if(Date.now()-(+localStorage.getItem('k.lastRefresh')||0)>5*60e3)refresh();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
