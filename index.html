@@ -230,7 +230,7 @@ async function discover(input){
   const f=parseFeed(t,u);if(f)return{url:u,feed:f};
   const doc=new DOMParser().parseFromString(t,'text/html');
   const links=[...doc.querySelectorAll('link[rel~=alternate][href]')].filter(l=>/(rss|atom|feed)/i.test(l.type||l.getAttribute('href')));
-  const cands=[...links.map(l=>abs(l.getAttribute('href'),u)),...['/feed','/rss','/rss.xml','/feed.xml','/atom.xml','/index.xml'].map(p=>new URL(p,u).href)];
+  const cands=[...links.map(l=>abs(l.getAttribute('href'),u)),...['/feed','/rss','/rss.xml','/feed.xml','/atom.xml','/index.xml','/?page=backend','/spip.php?page=backend'].map(p=>new URL(p,u).href)];
   for(const c of [...new Set(cands)].filter(Boolean)){
     try{const ff=parseFeed(await fetchText(c),c);if(ff)return{url:c,feed:ff}}catch{}
   }
